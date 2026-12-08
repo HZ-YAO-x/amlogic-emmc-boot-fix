@@ -1,0 +1,32 @@
+# ============================================================
+# diag-probe.script  —  无串口时的状态回传探针
+# ------------------------------------------------------------
+# 原理：u-boot 脚本可以改 kernel bootargs，而 bootargs 会在 Linux 里
+#       通过 /proc/cmdline 原样暴露出来 —— 等于开了一条诊断回传通道
+#
+# 用法：把本段「插到」正在被执行的 autoscript 最前面，
+#       并把原脚本里的  setenv bootargs ${APPEND};
+#       改成         setenv bootargs ${APPEND} dg=${dg};
+#       重启后执行：  cat /proc/cmdline | tr ' ' '\n' | grep dg
+#
+# 字段判读：
+#   ENV=Y   env 里已存在 start_emmc_autoscript（注意：存在 ≠ 被调用）
+#   M1=Y    u-boot 能 fatload eMMC 的 uEnv.txt → 设备号与 FAT 都没问题
+#   M0=N    mmc 0 读不到（无 SD 卡槽时正常）
+#   DEV1=Y  mmc dev 1 成功
+#   SV=Y    saveenv 返回成功（若为 N 或即使为 Y 但 T 不为 Y，都要查 mmc dev）
+#   T=Y     上一轮写入的 n1test 标记在本轮启动时读到了 → env 真正持久化
+# ============================================================
+
+setenv dg "D:"
+if printenv start_emmc_autoscript; then setenv dg "${dg}ENV=Y,"; else setenv dg "${dg}ENV=N,"; fi
+if fatload mmc 0 1080000 uEnv.txt; then setenv dg "${dg}M0=Y,"; else setenv dg "${dg}M0=N,"; fi
+if fatload mmc 1 1080000 uEnv.txt; then setenv dg "${dg}M1=Y,"; else setenv dg "${dg}M1=N,"; fi
+if fatload usb 0 1080000 uEnv.txt; then setenv dg "${dg}U0=Y,"; else setenv dg "${dg}U0=N,"; fi
+if mmc dev 1; then setenv dg "${dg}DEV1=Y,"; else setenv dg "${dg}DEV1=N,"; fi
+if saveenv; then setenv dg "${dg}SV=Y,"; else setenv dg "${dg}SV=N,"; fi
+
+# 跨重启验证：本轮写入唯一标记，下一轮启动时检查它还在不在
+setenv n1test HELLO42
+
+echo "${dg}"

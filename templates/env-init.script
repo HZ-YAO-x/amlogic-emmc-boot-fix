@@ -1,0 +1,26 @@
+# ============================================================
+# env-init.script  —  u-boot 环境变量初始化（固化后必做）
+# ------------------------------------------------------------
+# 用途：重建被 armbian-install 抹掉的 u-boot env，让启动链包含 eMMC 分支
+# 用法：
+#   1) 把 <MMC_DEV> 换成目标盘的 u-boot 设备号（Amlogic 常见为 1，SD 卡为 0）
+#   2) mkimage -A arm -O linux -T script -C none -n "env init" -d env-init.script env-init.bin
+#   3) 拷到「正在用的启动盘」的 boot 分区，命名为 s905_autoscript 能命中的那个名字
+#      例：cp env-init.bin /boot/s905_autoscript && sync
+#   4) 重启；起来后 env 已落盘，再关机拔盘测 eMMC 启动
+# 注意：可以把本段「拼接」到已有 autoscript 的前面，这样本次仍能正常进系统
+# ============================================================
+
+setenv bootcmd 'run start_autoscript; run storeboot'
+setenv start_autoscript 'if mmcinfo; then run start_mmc_autoscript; fi; if usb start; then run start_usb_autoscript; fi; run start_emmc_autoscript'
+setenv start_emmc_autoscript 'if fatload mmc <MMC_DEV> 1020000 emmc_autoscript; then autoscr 1020000; fi;'
+setenv start_mmc_autoscript 'if fatload mmc 0 1020000 s905_autoscript; then autoscr 1020000; fi;'
+setenv start_usb_autoscript 'for usbdev in 0 1 2 3; do if fatload usb ${usbdev} 1020000 s905_autoscript; then autoscr 1020000; fi; done'
+setenv upgrade_step 2
+
+# ↓↓↓ 关键：必须先初始化该 MMC 设备，否则 saveenv 会静默失败 ↓↓↓
+mmc dev <MMC_DEV>
+saveenv
+# ↑↑↑ 少了 mmc dev，saveenv 返回成功但不写任何东西 ↑↑↑
+
+echo "=== env saved, continue boot ==="

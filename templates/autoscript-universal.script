@@ -1,0 +1,61 @@
+# ============================================================
+# autoscript-universal.script  —  通用自启脚本（放到目标盘的 boot 分区）
+# ------------------------------------------------------------
+# 特点：
+#   - 依次尝试 mmc 1 / mmc 0 / mmc 2，不管厂商把 eMMC 编成几号都能命中
+#   - 不依赖 u-boot.emmc 中转，直接 booti 起内核
+#   - 把 MAC 写死进 bootargs，避免固化后 DHCP 换 IP
+#   - 单行长度均 < 200 字符，规避老 u-boot 的行缓冲截断
+# 用法：
+#   mkimage -A arm -O linux -T script -C none -n "autoboot" -d autoscript-universal.script autoboot.bin
+#   同一份 bin 存三个名字：emmc_autoscript / s905_autoscript / aml_autoscript
+#   拷到目标盘 boot 分区根目录，sync
+# 前提：uEnv.txt 里 LINUX / INITRD / FDT 三个路径正确，root=UUID 指向目标根分区
+# ============================================================
+
+echo "=== autoboot start ==="
+setenv ea 0x1080000
+setenv ka 0x11000000
+setenv ra 0x15000000
+setenv fa 0x1000000
+
+if fatload mmc 1 ${ea} uEnv.txt; then
+	echo "uEnv.txt on mmc1"
+	env import -t ${ea} ${filesize}
+	setenv bootargs ${APPEND} mac=<设备MAC>
+	if fatload mmc 1 ${ka} ${LINUX}; then
+		if fatload mmc 1 ${ra} ${INITRD}; then
+			if fatload mmc 1 ${fa} ${FDT}; then
+				booti ${ka} ${ra} ${fa}
+			fi
+		fi
+	fi
+fi
+
+if fatload mmc 0 ${ea} uEnv.txt; then
+	echo "uEnv.txt on mmc0"
+	env import -t ${ea} ${filesize}
+	setenv bootargs ${APPEND} mac=<设备MAC>
+	if fatload mmc 0 ${ka} ${LINUX}; then
+		if fatload mmc 0 ${ra} ${INITRD}; then
+			if fatload mmc 0 ${fa} ${FDT}; then
+				booti ${ka} ${ra} ${fa}
+			fi
+		fi
+	fi
+fi
+
+if fatload mmc 2 ${ea} uEnv.txt; then
+	echo "uEnv.txt on mmc2"
+	env import -t ${ea} ${filesize}
+	setenv bootargs ${APPEND} mac=<设备MAC>
+	if fatload mmc 2 ${ka} ${LINUX}; then
+		if fatload mmc 2 ${ra} ${INITRD}; then
+			if fatload mmc 2 ${fa} ${FDT}; then
+				booti ${ka} ${ra} ${fa}
+			fi
+		fi
+	fi
+fi
+
+echo "=== autoboot FAILED ==="

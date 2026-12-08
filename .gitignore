@@ -1,0 +1,20 @@
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器和 IDE
+.vscode/
+.idea/
+*.swp
+*~
+
+# 构建产物 / 临时文件
+*.bin
+*.scr
+*.log
+tmp/
+out/
+
+# 本地实测记录，可能含设备 MAC / UUID / 内网 IP，不入库
+local/
